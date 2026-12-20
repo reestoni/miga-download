@@ -21,6 +21,13 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           VERSION=$(cat version.txt)
+          # grosse APKs kommen in Teilen (GitHub erlaubt per git hoechstens 100 MB pro Datei)
+          for p in *.apk.part00; do
+            [ -e "$p" ] || continue
+            base=${p%.part00}
+            cat "$base".part* > "$base" && rm "$base".part*
+            ls -la "$base"
+          done
           TAG="v$VERSION"
           gh release delete "$TAG" --yes --cleanup-tag || true
           gh release create "$TAG" *.apk --target main --latest \
