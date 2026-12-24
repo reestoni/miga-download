@@ -1,0 +1,39 @@
+name: Release erstellen
+
+# Wird vom Workflow "Veroeffentlichen" im privaten Repo reestoni/miga ausgeloest:
+# der schiebt APK + Notiz in den Zweig "upload", hier wird daraus ein Release.
+on:
+  push:
+    branches: [upload]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: upload
+      - name: Release anlegen
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          VERSION=$(cat version.txt)
+          # grosse APKs kommen in Teilen (GitHub erlaubt per git hoechstens 100 MB pro Datei)
+          for p in *.apk.part00; do
+            [ -e "$p" ] || continue
+            base=${p%.part00}
+            cat "$base".part* > "$base" && rm "$base".part*
+            ls -la "$base"
+          done
+          TAG="v$VERSION"
+          gh release delete "$TAG" --yes --cleanup-tag || true
+          gh release create "$TAG" *.apk --target main --latest \
+            --title "miga $VERSION" --notes-file notes.md
+          # nur die letzten 5 Versionen behalten
+          gh release list --limit 100 --json tagName -q '.[5:][].tagName' | while read -r t; do
+            gh release delete "$t" --yes --cleanup-tag || true
+          done
+          echo "::notice::Veroeffentlicht: miga $VERSION"
